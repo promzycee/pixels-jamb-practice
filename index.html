@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixels JAMB Practice App - 8,700 Practice Questions</title>
+<meta name="description" content="Prepare for JAMB on your phone. 8,700 practice questions across 14 subjects, timed CBT mocks scored /400, corrections and explanations. Works offline. Free demo inside.">
+<link rel="icon" href="logo.png">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#12233f;background:#fff;line-height:1.55}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  header{background:#0a2a5e;color:#fff;padding:18px 0}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand img{width:46px;height:46px;border-radius:10px}
+  .brand b{font-size:20px;display:block;line-height:1.2}
+  .brand span{font-size:13px;color:#bcd2f5}
+  .hero{background:linear-gradient(160deg,#0a2a5e 0%,#0d3a7d 70%,#1150a8 100%);color:#fff;padding:56px 0 64px}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center}
+  .hero h1{font-size:44px;line-height:1.12;letter-spacing:-.5px}
+  .hero h1 .amber{color:#f5a623}
+  .hero p.lead{margin:18px 0 8px;font-size:18px;color:#d7e5fb;max-width:520px}
+  .rule{width:56px;height:4px;background:#f5a623;border-radius:2px;margin:22px 0}
+  .btn{display:inline-block;background:#f5a623;color:#12233f;font-weight:700;font-size:18px;padding:16px 30px;border-radius:12px;text-decoration:none;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+  .btn:hover{background:#ffb63e}
+  .btn-wa{display:inline-block;background:#25d366;color:#08331a;font-weight:700;font-size:16px;padding:14px 24px;border-radius:12px;text-decoration:none;margin-left:10px}
+  .meta{margin-top:14px;font-size:14px;color:#bcd2f5}
+  .hero img.flyer{width:100%;border-radius:16px;box-shadow:0 24px 50px rgba(0,0,0,.4)}
+  section{padding:56px 0}
+  h2{font-size:30px;letter-spacing:-.4px;margin-bottom:8px}
+  .sub{color:#4a5d7d;margin-bottom:30px;max-width:640px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+  .card{background:#f4f8ff;border:1px solid #dde8fa;border-radius:14px;padding:22px}
+  .card .num{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#1266d6;color:#fff;font-weight:700;align-items:center;justify-content:center;margin-bottom:12px}
+  .card b{display:block;font-size:17px;margin-bottom:5px}
+  .card p{font-size:14.5px;color:#4a5d7d}
+  .subjects{display:flex;flex-wrap:wrap;gap:10px}
+  .subjects span{background:#eef4ff;border:1px solid #d5e4fb;color:#0a2a5e;font-weight:600;font-size:14.5px;padding:8px 15px;border-radius:999px}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;counter-reset:step}
+  .step{background:#fff;border:1px solid #e3eaf6;border-radius:14px;padding:22px}
+  .step b{display:block;margin-bottom:6px;font-size:16.5px}
+  .step p{font-size:14.5px;color:#4a5d7d}
+  .cta{background:#0a2a5e;color:#fff;text-align:center;padding:56px 0}
+  .cta h2{color:#fff}
+  .cta p{color:#d7e5fb;margin:10px auto 26px;max-width:560px}
+  footer{padding:26px 0 34px;text-align:center;color:#6b7d9c;font-size:13.5px}
+  @media(max-width:820px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero h1{font-size:34px}
+    .btn-wa{margin:12px 0 0}
+    .hero img.flyer{max-width:420px;margin:0 auto;display:block}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap brand">
+    <img src="logo.png" alt="Pixels JAMB Practice logo">
+    <div><b>Pixels JAMB Practice</b><span>Prepare for JAMB on your phone</span></div>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>Prepare for <span class="amber">JAMB</span> on your phone</h1>
+      <div class="rule"></div>
+      <p class="lead">8,700 practice questions across 14 subjects, with timed CBT mocks scored /400 and full corrections after every test.</p>
+      <p style="margin-top:26px">
+        <a class="btn" href="https://github.com/promzycee/pixels-jamb-practice/releases/latest/download/PixelsJambPractice-1.0.0.apk">Download the app - free demo inside</a>
+      </p>
+      <p class="meta">Android 7.0 and above &middot; Only 1.5 MB &middot; Works offline after download &middot; Version 1.0.0</p>
+    </div>
+    <div><img class="flyer" src="flyer.jpg" alt="Pixels JAMB Practice App"></div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>Everything you need to practise properly</h2>
+    <p class="sub">Built for Nigerian students preparing for UTME. Practise subject by subject, topic by topic, or sit a full timed mock exactly like the real CBT.</p>
+    <div class="cards">
+      <div class="card"><span class="num">1</span><b>8,700 practice questions</b><p>900 Use of English questions and 600 in every other subject, each with an explanation.</p></div>
+      <div class="card"><span class="num">2</span><b>14 subjects covered</b><p>English, Mathematics, Biology, Chemistry, Physics and nine more subjects.</p></div>
+      <div class="card"><span class="num">3</span><b>Timed mocks scored /400</b><p>Full UTME format: 180 questions in 2 hours, with your score broken down by subject and topic.</p></div>
+      <div class="card"><span class="num">4</span><b>Works offline</b><p>No data needed after download. Practise anywhere, anytime, even without network.</p></div>
+      <div class="card"><span class="num">5</span><b>Corrections and explanations</b><p>See the right answer and why, find your weak topics, and track your progress over time.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="background:#f8fbff;padding-top:48px;padding-bottom:48px">
+  <div class="wrap">
+    <h2>Subjects</h2>
+    <p class="sub">Choose your four UTME subjects and practise them deeply.</p>
+    <div class="subjects">
+      <span>Use of English</span><span>Mathematics</span><span>Biology</span><span>Chemistry</span><span>Physics</span><span>Agricultural Science</span><span>Economics</span><span>Government</span><span>Literature in English</span><span>Geography</span><span>Commerce</span><span>Principles of Accounts</span><span>CRS</span><span>IRS</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>How to install</h2>
+    <p class="sub">The app is distributed directly, so Android may ask you to allow the installation. This is normal for apps installed outside the Play Store.</p>
+    <div class="steps">
+      <div class="step"><b>1. Download</b><p>Tap the download button above. The file is only 1.5 MB.</p></div>
+      <div class="step"><b>2. Open the file</b><p>Tap the downloaded file to start installing.</p></div>
+      <div class="step"><b>3. Allow installation</b><p>If Android asks, allow installs from your browser or file manager, then tap Install.</p></div>
+      <div class="step"><b>4. Try the free demo</b><p>Open the app and complete the free demo to see how it works.</p></div>
+      <div class="step"><b>5. Activate the full app</b><p>Tap Activate in the app and message us on WhatsApp with your Device Code to unlock everything permanently on your phone.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="cta">
+  <div class="wrap">
+    <h2>Start practising today</h2>
+    <p>Download the app, try the free demo, then chat with us on WhatsApp to activate the full version on your phone.</p>
+    <a class="btn" href="https://github.com/promzycee/pixels-jamb-practice/releases/latest/download/PixelsJambPractice-1.0.0.apk">Download the app</a>
+    <a class="btn-wa" href="https://wa.me/2347067044589?text=Hello%2C%20I%20want%20to%20activate%20Pixels%20JAMB%20Practice%20App">WhatsApp: 0706 704 4589</a>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    Pixels JAMB Practice App &middot; Independent practice app. Not affiliated with JAMB.<br>
+    Questions are original practice material written for UTME preparation.
+  </div>
+</footer>
+</body>
+</html>
