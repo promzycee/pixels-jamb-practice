@@ -2,7 +2,7 @@
 /* Offline-first: precache shell + full data on first load, then cache-first.
    Bump CACHE on every release so installed apps pick up the update the
    next time they open online (old caches are deleted on activate). */
-const CACHE = "pixels-jamb-v1.2.1";
+const CACHE = "pixels-jamb-v1.3.1";
 const ASSETS = [
   ".", "index.html", "app.js", "style.css", "data.json.gz",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",

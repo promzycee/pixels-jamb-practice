@@ -1,4 +1,14 @@
-/* Pixels JAMB Practice iPhone PWA v1.2.1 — G "Academy Wallet".
+/* Pixels JAMB Practice iPhone PWA v1.3.1 — G "Academy Wallet".
+   v1.3.1 notation: stacked fractions, super/subscripts, roots and
+   chemistry formulae from the shared {{sup:}}/{{sub:}}/{{frac:a|b}}/
+   {{sqrt:}}/{{root:n|x}} markup (core.js renderRich). All sizing is
+   em-based so it scales with the text-size setting, all colour is
+   currentColor so light/dark/selected/correct states just work, and
+   widths are capped at the container so a long fraction wraps inside
+   itself instead of overflowing at 360px, even at the largest text.
+   Notation only appears in wrapping body text (question, options,
+   explanations, study notes, corrections, results); one-line labels
+   get the plain-text form and stay one line.
    Indigo hero wallet card, pastel icon circles, Poppins (bundled offline,
    OFL subsets embedded below by the build), raised Mock bottom nav.
    Light: white #FEFEFE; dark: bg #181B3A, surface #232752.
@@ -482,6 +492,28 @@ svg.ic{width:1.05em;height:1.05em;vertical-align:-.18em;margin-right:.38em;flex:
   justify-content:center;flex:none}
 .opt.sel .letter{background:var(--blue);color:#fff}
 .opt svg.ic{margin:0 .1em 0 .45em;color:var(--blue)}
+.opt-text{min-width:0;overflow-wrap:break-word}
+.corr-expl{line-height:1.6;overflow-wrap:break-word}
+
+/* maths / chemistry notation (v1.3.1) */
+.mx-sup,.mx-sub{font-size:.72em;line-height:0}
+.mx-sup{vertical-align:super}
+.mx-sub{vertical-align:sub}
+.mx-frac{display:inline-flex;flex-direction:column;align-items:center;
+  vertical-align:middle;max-width:100%;margin:0 .14em;line-height:1.22;
+  text-align:center;white-space:normal}
+.mx-num,.mx-den{max-width:100%;padding:0 .3em;font-size:.92em;
+  overflow-wrap:break-word;word-break:normal}
+.mx-num{border-bottom:.075em solid currentColor;padding-bottom:.07em}
+.mx-den{padding-top:.07em}
+.mx-root{display:inline-flex;align-items:center;vertical-align:middle;
+  max-width:100%;margin:0 .1em;line-height:1.25;white-space:normal}
+.mx-rad{font-size:1.22em;line-height:1;flex:none}
+.mx-index{font-size:.66em;line-height:1;align-self:flex-start;
+  padding-top:.22em;margin-right:-.42em;flex:none;position:relative}
+.mx-radicand{max-width:100%;min-width:0;border-top:.075em solid currentColor;
+  padding:.1em .22em 0 .06em;overflow-wrap:break-word;word-break:normal}
+.qtext .mx-frac,.opt-text .mx-frac{margin-top:.08em;margin-bottom:.08em}
 .nav-group{margin-top:14px}
 .nav-group:first-of-type{margin-top:8px}
 .nav-head{display:flex;align-items:center;gap:9px;font-weight:600;

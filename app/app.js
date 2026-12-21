@@ -268,11 +268,152 @@ function migrateState(raw) {
       typeof state.lastNote.topic !== "string") state.lastNote = null;
   return state;
 }
+/* ---- maths / chemistry notation markup (v1.3.1) ----
+   Shared data markup, identical on Android/Windows/iPhone:
+     {{sup:2}} {{sub:2}} {{frac:num|den}} {{sqrt:x}} {{root:n|x}}
+   Nesting allowed; Unicode Greek/symbols pass through as text.
+   renderRich() -> safe HTML (every text node escaped first, only the
+   renderer's own tags are emitted). plainRich() -> readable one-line
+   text for fixed labels/titles/aria, so a label never shows raw braces
+   and never carries a stacked fraction. Malformed markup degrades to
+   readable text, never to broken HTML: unknown wrappers keep their
+   content, a missing "|" keeps the content, an unclosed construct
+   takes the rest of the string as its content. */
+const RICH_NAMES = ["sup", "sub", "frac", "sqrt", "root"];
+const RICH_MAX_DEPTH = 12;
+function escHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;",
+      "'": "&#39;"}[c]));
+}
+/* Index of the "}}" closing a construct whose content starts at `from`,
+   honouring nested "{{...}}". -1 when unclosed. */
+function richClose(s, from) {
+  let depth = 1;
+  for (let i = from; i < s.length - 1; i++) {
+    if (s[i] === "{" && s[i + 1] === "{") { depth++; i++; }
+    else if (s[i] === "}" && s[i + 1] === "}") {
+      depth--; i++;
+      if (!depth) return i - 1;
+    }
+  }
+  return -1;
+}
+/* Split frac/root content on the first top-level "|". */
+function richSplit(inner) {
+  let depth = 0;
+  for (let i = 0; i < inner.length; i++) {
+    if (inner.startsWith("{{", i)) { depth++; i++; }
+    else if (inner.startsWith("}}", i)) { depth--; i++; }
+    else if (inner[i] === "|" && depth === 0) {
+      return [inner.slice(0, i), inner.slice(i + 1)];
+    }
+  }
+  return null;
+}
+/* Parse to nodes: {t:"text",v} {t:"sup"|"sub"|"sqrt",kids}
+   {t:"frac"|"root",a,b} where a/b/kids are node arrays. */
+function parseRich(input, depth) {
+  const s = String(input ?? "");
+  const nodes = [];
+  let i = 0, text = "";
+  const flush = () => {
+    if (text) { nodes.push({t: "text", v: text}); text = ""; }
+  };
+  while (i < s.length) {
+    const open = s.indexOf("{{", i);
+    if (open < 0) { text += s.slice(i); break; }
+    text += s.slice(i, open);
+    const m = /^\{\{([A-Za-z]+):/.exec(s.slice(open, open + 24));
+    if (!m) { text += "{{"; i = open + 2; continue; }
+    const name = m[1].toLowerCase();
+    const from = open + m[0].length;
+    const close = richClose(s, from);
+    const inner = close < 0 ? s.slice(from) : s.slice(from, close);
+    i = close < 0 ? s.length : close + 2;
+    if (depth >= RICH_MAX_DEPTH || !RICH_NAMES.includes(name)) {
+      /* Unknown wrapper / too deep: keep the content, drop the wrapper
+         (recursively when shallow enough, else as literal text). */
+      flush();
+      if (depth >= RICH_MAX_DEPTH) nodes.push({t: "text", v: inner});
+      else nodes.push(...parseRich(inner, depth + 1));
+      continue;
+    }
+    flush();
+    if (name === "frac" || name === "root") {
+      const parts = richSplit(inner);
+      if (!parts) {
+        /* No "|": frac keeps its content; root reads as a square root. */
+        if (name === "root") {
+          nodes.push({t: "sqrt", kids: parseRich(inner, depth + 1)});
+        } else nodes.push(...parseRich(inner, depth + 1));
+      } else {
+        nodes.push({t: name, a: parseRich(parts[0], depth + 1),
+          b: parseRich(parts[1], depth + 1)});
+      }
+    } else {
+      nodes.push({t: name, kids: parseRich(inner, depth + 1)});
+    }
+  }
+  flush();
+  return nodes;
+}
+function richNodesHtml(nodes) {
+  return nodes.map(n => {
+    switch (n.t) {
+      case "text": return escHtml(n.v);
+      case "sup": return `<sup class="mx-sup">${richNodesHtml(n.kids)}</sup>`;
+      case "sub": return `<sub class="mx-sub">${richNodesHtml(n.kids)}</sub>`;
+      case "frac": return `<span class="mx-frac" role="math" aria-label="` +
+        `${escHtml(richNodesPlain(n.a))} over ${escHtml(richNodesPlain(n.b))}">` +
+        `<span class="mx-num">${richNodesHtml(n.a)}</span>` +
+        `<span class="mx-den">${richNodesHtml(n.b)}</span></span>`;
+      case "sqrt": return `<span class="mx-root" role="math" aria-label="` +
+        `square root of ${escHtml(richNodesPlain(n.kids))}">` +
+        `<span class="mx-rad" aria-hidden="true">\u221A</span>` +
+        `<span class="mx-radicand">${richNodesHtml(n.kids)}</span></span>`;
+      case "root": return `<span class="mx-root" role="math" aria-label="` +
+        `${escHtml(richNodesPlain(n.a))} root of ` +
+        `${escHtml(richNodesPlain(n.b))}">` +
+        `<span class="mx-index" aria-hidden="true">${richNodesHtml(n.a)}</span>` +
+        `<span class="mx-rad" aria-hidden="true">\u221A</span>` +
+        `<span class="mx-radicand">${richNodesHtml(n.b)}</span></span>`;
+      default: return "";
+    }
+  }).join("");
+}
+const richSimple = s => /^[\p{L}\p{N}.]+$/u.test(s);
+function richNodesPlain(nodes) {
+  return nodes.map(n => {
+    switch (n.t) {
+      case "text": return n.v;
+      case "sup": {
+        const v = richNodesPlain(n.kids);
+        return "^" + (richSimple(v) && v.length <= 2 ? v : "(" + v + ")");
+      }
+      case "sub": {
+        const v = richNodesPlain(n.kids);
+        return "_" + (richSimple(v) && v.length <= 2 ? v : "(" + v + ")");
+      }
+      case "frac": {
+        const a = richNodesPlain(n.a), b = richNodesPlain(n.b);
+        return (richSimple(a) ? a : "(" + a + ")") + "/" +
+          (richSimple(b) ? b : "(" + b + ")");
+      }
+      case "sqrt": return "\u221A(" + richNodesPlain(n.kids) + ")";
+      case "root": return "\u221A[" + richNodesPlain(n.a) + "](" +
+        richNodesPlain(n.b) + ")";
+      default: return "";
+    }
+  }).join("");
+}
+function renderRich(input) { return richNodesHtml(parseRich(input, 0)); }
+function plainRich(input) { return richNodesPlain(parseRich(input, 0)); }
 "use strict";
 /* Local engine: replaces the Windows server API with on-device logic.
    State lives in localStorage; data ships as data.json.gz, precached by
    the service worker so everything works offline after first load. */
-const _p1 = [117, 192, 226, 181, 244, 227, 154, 234, 159, 157, 80, 109, 233, 164, 98, 109, 36, 66, 53, 218, 152, 228, 225, 136, 127, 224, 60, 244, 53, 132, 161, 250], _p2 = [117, 86, 164, 15, 221, 147, 32, 198, 19, 249, 57, 56, 108, 117, 47, 141, 79, 100, 6, 139, 110, 193, 101, 58, 63, 77, 185, 254, 171, 228, 149, 246];
+const _p1 = [10, 169, 19, 168, 122, 164, 193, 243, 182, 210, 220, 57, 61, 97, 17, 97, 220, 143, 217, 64, 94, 167, 21, 120, 151, 11, 27, 28, 59, 255, 74, 57], _p2 = [10, 63, 85, 18, 83, 212, 123, 223, 58, 182, 181, 108, 184, 176, 92, 129, 183, 169, 234, 17, 168, 130, 145, 202, 215, 166, 158, 22, 165, 159, 126, 53];
 const _k = () => Uint8Array.from(_p1, (v, i) => v ^ _p2[i]);
 const LS_KEY = "pixels-jamb-v1";
 let BANK = null, BY_CODE = {}, STATE = null;
@@ -344,7 +485,7 @@ function bootstrap() {
   const history = [...STATE.history].reverse().slice(0, 100).map(h => ({
     id: String(h.id), date: h.date, mode: h.mode, title: h.title,
     scoreText: h.scoreText, correct: h.correct, total: h.total}));
-  return {version: "1.2.1", name: STATE.name, activated: STATE.activated,
+  return {version: "1.3.1", name: STATE.name, activated: STATE.activated,
     darkMode: STATE.darkMode, targetScore: STATE.targetScore,
     lastNote: STATE.lastNote,
     deviceCode: STATE.deviceCode, subjects, demoDone: done, savedAttempt,
@@ -652,6 +793,11 @@ function setDark(dark) {
 const jsArg = s => esc(JSON.stringify(String(s)));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Notation markup (core.js): rich() for body text that may wrap
+   (question/options/explanations/study/corrections/results), plain()
+   for one-line labels/titles so they stay one line with no raw braces. */
+const rich = s => renderRich(s);
+const plain = s => esc(plainRich(s));
 const api = (path, body) => localApi(path, body);
 function modal(html) {
   const m = document.getElementById("modal");
@@ -665,7 +811,7 @@ document.getElementById("modal").addEventListener("click", e => {
 function lockedPrompt(what) {
   modal(`<h3 class="modal-ico"><span class="tile-ico">${icon("lock")}</span>${esc(what)} is part of the full app</h3>
     <p>Activate Pixels JAMB Practice on this iPhone to open everything:
-    8,700 questions, all 307 study notes, practice tests and full mocks.</p>
+    12,220 questions, all 307 study notes, practice tests and full mocks.</p>
     <p class="muted">Your Device Code is <b>${esc(B.deviceCode)}</b>.
     WhatsApp it to Promise on <b>0706 704 4589</b> after payment and he will
     send your Unlock Code.</p>
@@ -735,7 +881,7 @@ function showHome() {
   let cont = "";
   if (B.savedAttempt) {
     cont = `<div class="continue-banner"><div class="grow">
-      <div class="t">Continue: ${esc(B.savedAttempt.title)}</div>
+      <div class="t">Continue: ${plain(B.savedAttempt.title)}</div>
       <div class="s">${B.savedAttempt.answered} of ${B.savedAttempt.total} answered</div></div>
       <button class="btn orange" onclick="startExam({mode:'RESUME'})">Resume</button>
       ${B.savedAttempt.mode !== "DEMO" ? `<button class="btn secondary" onclick="discardSaved()">Discard</button>` : ""}
@@ -745,7 +891,7 @@ function showHome() {
     const ls = subj(B.lastNote.code);
     const li = ls.topics.findIndex(t => t.name === B.lastNote.topic);
     cont = `<div class="continue-banner"><div class="grow">
-      <div class="t">Continue: ${esc(shortSubjectName(ls.code, ls.name))} \u2014 ${esc(B.lastNote.topic)}</div>
+      <div class="t">Continue: ${esc(shortSubjectName(ls.code, ls.name))} \u2014 ${plain(B.lastNote.topic)}</div>
       <div class="s">Note ${li + 1} of ${ls.topics.length} \u00b7 ${B.activated ? "all notes open" : B.freeTopics + " free in every subject"}</div></div>
       <button class="btn orange" onclick="showNote('${ls.code}', ${jsArg(B.lastNote.topic)})">Resume</button>
       </div>`;
@@ -788,7 +934,7 @@ function showHome() {
     </div>
     ${installHint}
     <div class="section-head"><h3>Prepare</h3>
-      <span class="muted small">8,700 questions \u00b7 offline</span></div>
+      <span class="muted small">12,220 questions \u00b7 offline</span></div>
     <div class="prep-grid stagger">
       ${prep("bookOpen", "p-sky", "Study Mode", "307 notes", "showStudy()")}
       ${prep("play", "p-peach", B.demoDone >= 14 ? "Demos Done" : "Free Demo", demoSub, "showDemo()")}
@@ -863,12 +1009,13 @@ function showStudy() {
     if (q.length < 2) { out.innerHTML = ""; return; }
     const hits = [];
     for (const s of B.subjects) s.topics.forEach((t, i) => {
-      if (t.name.toLowerCase().includes(q)) hits.push({s, t, i});
+      if (t.name.toLowerCase().includes(q) ||
+        plainRich(t.name).toLowerCase().includes(q)) hits.push({s, t, i});
     });
     out.innerHTML = hits.length
       ? `<div class="list" style="margin-bottom:14px">${hits.slice(0, 30).map(h => `
           <button class="item" onclick="showNote('${h.s.code}', ${jsArg(h.t.name)})">
-            <span class="grow"><span class="t">${esc(h.t.name)}</span>
+            <span class="grow"><span class="t">${plain(h.t.name)}</span>
             <span class="muted small">${esc(h.s.name)}</span></span>
             ${noteTag(h.i)}</button>`).join("")}</div>`
       : `<p class="muted">No topic matches that search.</p>`;
@@ -888,7 +1035,7 @@ function showTopics(code) {
     <p class="lede">${s.topics.length} syllabus topics. First ${B.freeTopics} are free.</p>
     <div class="list stagger">${s.topics.map((t, i) => `
       <button class="item" style="--i:${Math.min(i,10)}" onclick="showNote('${code}', ${jsArg(t.name)})">
-        <span class="grow"><span class="t">${esc(t.name)}</span>
+        <span class="grow"><span class="t">${plain(t.name)}</span>
         <span class="muted small">${t.count} questions</span></span>
         ${noteTag(i)}</button>`).join("")}
     </div>`;
@@ -898,7 +1045,7 @@ function showTopics(code) {
 async function showNote(code, topic) {
   const r = await api(`/api/study/note?code=${code}&topic=${encodeURIComponent(topic)}`);
   if (r.locked) {
-    modal(`<h3 class="modal-ico"><span class="tile-ico">${icon("lock")}</span>${esc(topic)} is locked</h3>
+    modal(`<h3 class="modal-ico"><span class="tile-ico">${icon("lock")}</span>${rich(topic)} is locked</h3>
       <p>The first ${B.freeTopics} topics in every subject are free.
       Activate the full app to read all 307 notes and practise every topic.</p>
       <div class="row"><button class="btn" onclick="closeModal();showActivate()">Activate</button>
@@ -911,12 +1058,12 @@ async function showNote(code, topic) {
   api("/api/settings", {lastNote: B.lastNote}).catch(() => {});
   view.innerHTML = `<button class="back" onclick="showTopics('${code}')">&larr; ${esc(r.subjectName)} topics</button>
     <div class="card note">
-      <h2 class="page">${esc(r.topic)}</h2>
+      <h2 class="page">${rich(r.topic)}</h2>
       <p class="muted">${esc(r.subjectName)} &middot; ${r.questionCount} practice questions on this topic</p>
-      <h3>Overview</h3><p>${esc(n.overview)}</p>
-      <h3>Key points</h3><ul>${n.keyPoints.map(k => `<li>${esc(k)}</li>`).join("")}</ul>
-      <h3>Example</h3><div class="example">${esc(n.example)}</div>
-      <h3>Exam tip</h3><div class="tip">${esc(n.examTip)}</div>
+      <h3>Overview</h3><p>${rich(n.overview)}</p>
+      <h3>Key points</h3><ul>${n.keyPoints.map(k => `<li>${rich(k)}</li>`).join("")}</ul>
+      <h3>Example</h3><div class="example">${rich(n.example)}</div>
+      <h3>Exam tip</h3><div class="tip">${rich(n.examTip)}</div>
       <div class="row" style="margin-top:20px">
         <button class="btn" onclick="practiceTopic('${code}', ${jsArg(r.topic)})">Practice this topic</button>
         <span class="spacer"></span>
@@ -985,7 +1132,7 @@ function showTopicPick(code) {
     <p class="lede">Pick a topic. Up to 20 timed questions.</p>
     <div class="list">${s.topics.map(t => `
       <button class="item" onclick="startExam({mode:'TOPIC',codes:['${code}'],topic:${jsArg(t.name)}})">
-        <span class="grow"><span class="t">${esc(t.name)}</span></span>
+        <span class="grow"><span class="t">${plain(t.name)}</span></span>
         <span class="tag info">${t.count} questions</span></button>`).join("")}
     </div>`;
   window.scrollTo(0, 0);
@@ -1033,7 +1180,7 @@ async function startExam(req) {
   if (r.error === "demo-completed") { showDemo(); return; }
   if (r.error === "saved") {
     modal(`<h3>Finish your saved test first</h3>
-      <p><b>${esc(r.savedTitle)}</b> is still in progress. Resume and submit it
+      <p><b>${plain(r.savedTitle)}</b> is still in progress. Resume and submit it
       before starting another test${r.savedMode === "DEMO" ? "" : ", or discard it from the home screen"}.</p>
       <div class="row"><button class="btn" onclick="closeModal();startExam({mode:'RESUME'})">Resume saved test</button>
       <button class="btn secondary" onclick="closeModal()">Later</button></div>`);
@@ -1098,7 +1245,7 @@ function renderExam(opts) {
   view.innerHTML = `
     <div class="exam-sticky">
       <div class="exam-head">
-        <div class="grow"><b>${esc(exam.title)}</b>
+        <div class="grow"><b>${plain(exam.title)}</b>
           <span class="muted"> &middot; Question ${inSec} of ${sec.total} in ${esc(sec.short)}
           &middot; ${answered} of ${exam.questions.length} answered</span></div>
         <span id="timer" class="timer${exam.secondsRemaining <= 60 ? " low" : ""}">${fmtTime(exam.secondsRemaining)}</span>
@@ -1110,11 +1257,11 @@ function renderExam(opts) {
       <div class="progress"><div style="width:${answered * 100 / exam.questions.length}%"></div></div>
     </div>
     <div class="card qcard${qIn ? " q-in" : ""}">
-      <div class="qmeta">${esc(q.subjectName)} &middot; ${esc(q.topic)}</div>
-      <p class="qtext">${esc(q.question)}</p>
+      <div class="qmeta">${esc(q.subjectName)} &middot; ${rich(q.topic)}</div>
+      <p class="qtext">${rich(q.question)}</p>
       ${q.options.map((o, i) => `
         <button class="opt${exam.answers[exam.index] === i ? " sel" : ""}${opts.pulse && exam.answers[exam.index] === i ? " pulse" : ""}" onclick="answer(${i})">
-          <span class="letter">${letters[i]}</span><span>${esc(o)}</span></button>`).join("")}
+          <span class="letter">${letters[i]}</span><span class="opt-text">${rich(o)}</span></button>`).join("")}
       <div class="row" style="margin-top:14px">
         <button class="btn secondary" ${prevT ? "" : "disabled"} onclick="stepExam(-1)">${prevT && prevT.crossed
           ? "&larr; " + esc(prevT.short) : "&larr; Previous"}</button>
@@ -1182,7 +1329,7 @@ function confirmSubmit() {
   const sections = sectionStats(
     examSections(exam.questions, exam.subjectCodes), exam.answers, exam.flags);
   const unanswered = exam.answers.filter(a => a < 0).length;
-  modal(`<h3>Submit ${esc(exam.title)}?</h3>
+  modal(`<h3>Submit ${plain(exam.title)}?</h3>
     <ul class="submit-list">${sections.map(x => `
       <li><span class="submit-name">${x.complete ? ic("check") : ""}${esc(x.name)}</span>
       <span class="muted">${x.answered} of ${x.total} answered${x.flagged
@@ -1215,13 +1362,13 @@ function showResult(r, timedOut) {
   view.innerHTML = `
     <button class="back" onclick="showHome()">&larr; Home</button>
     <div class="card" style="text-align:center">
-      <p class="muted" style="margin:0">${esc(r.title)}${timedOut ? " &middot; time up" : ""}</p>
+      <p class="muted" style="margin:0">${rich(r.title)}${timedOut ? " &middot; time up" : ""}</p>
       <p class="score-big" id="scoreBig">${esc(r.scoreText)}</p>
       <p>${r.correct} correct of ${r.total}${B.name ? ` &middot; Licensed to ${esc(B.name)}` : ""}</p>
       ${r.subjects.length > 1 ? `<p class="muted">${r.subjects.map(x =>
         `${esc(x.name)}: ${x.correct}/${x.total} (${x.scaled}/100)`).join(" &middot; ")}</p>` : ""}
       ${r.weakTopics.length ? `<p><b>Revise these topics:</b>
-        ${r.weakTopics.map(t => `${esc(t.topic)} (${esc(t.subject)}, ${t.correct}/${t.total})`).join("; ")}</p>` : ""}
+        ${r.weakTopics.map(t => `${rich(t.topic)} (${esc(t.subject)}, ${t.correct}/${t.total})`).join("; ")}</p>` : ""}
       <div class="row" style="justify-content:center">
         ${r.mode === "DEMO" && r.demoSubjectsDone < 14
           ? `<button class="btn orange" onclick="showDemo()">Try another free subject demo</button>` : ""}
@@ -1289,12 +1436,12 @@ function corrSubject(code) { corrState.subject = code; renderCorr(); }
 function corrHTML(c, i, letters) {
   const ok = c.chosen === c.answer;
   return `<div class="card corr${ok ? "" : " wrong"}" data-wrong="${ok ? 0 : 1}">
-    <div class="qmeta">${i + 1}. ${esc(c.subjectName)} &middot; ${esc(c.topic)} &middot;
+    <div class="qmeta">${i + 1}. ${esc(c.subjectName)} &middot; ${rich(c.topic)} &middot;
       ${ok ? '<span class="ok">Correct</span>' : c.chosen < 0 ? '<span class="err">Not answered</span>' : '<span class="err">Wrong</span>'}</div>
-    <p class="qtext">${esc(c.question)}</p>
+    <p class="qtext">${rich(c.question)}</p>
     ${c.options.map((o, j) => `<div class="opt${j === c.answer ? " correct" : (j === c.chosen ? " chosen-wrong" : "")}">
-      <span class="letter">${letters[j]}</span><span>${esc(o)}${j === c.answer ? ic("check") : (j === c.chosen ? ic("x") + "your answer" : "")}</span></div>`).join("")}
-    <p class="muted">${esc(c.explanation)}</p></div>`;
+      <span class="letter">${letters[j]}</span><span class="opt-text">${rich(o)}${j === c.answer ? ic("check") : (j === c.chosen ? ic("x") + "your answer" : "")}</span></div>`).join("")}
+    <p class="muted corr-expl">${rich(c.explanation)}</p></div>`;
 }
 function filterCorr(wrongOnly) {
   corrState.wrongOnly = !!wrongOnly;
@@ -1333,7 +1480,7 @@ function showResults() {
       ? `<div class="card">No results yet. Take a free demo or a practice test and your scores will appear here.</div>`
       : `<div class="list stagger">${B.history.map((h, li) => `
           <button class="item item-history" style="--i:${Math.min(li,10)}" onclick="showHistory(${jsArg(h.id)})">
-            <span class="tile-ico sm">${icon("chart")}</span><span class="grow"><span class="t">${esc(h.title)}</span>
+            <span class="tile-ico sm">${icon("chart")}</span><span class="grow"><span class="t">${plain(h.title)}</span>
             <span class="muted small">${esc(h.date)}</span></span>
             <span class="tag info">${esc(h.scoreText)}</span></button>`).join("")}</div>`}`;
   window.scrollTo(0, 0);
@@ -1352,7 +1499,7 @@ function showActivate() {
     <h2 class="page">${B.activated ? "Activated" : "Activate Full App"}</h2>
     ${B.activated
       ? `<div class="card"><p class="ok modal-ico"><span class="tile-ico">${icon("shield")}</span><b>The full app is activated on this iPhone.</b></p>
-         <p>All 8,700 questions, 307 study notes, practice tests and full mocks are open,
+         <p>All 12,220 questions, 307 study notes, practice tests and full mocks are open,
          permanently, with no internet needed.</p>
          <p class="muted">Device Code: <b>${esc(B.deviceCode)}</b>${B.name ? ` &middot; Licensed to ${esc(B.name)}` : ""}</p></div>`
       : `<div class="card">
@@ -1404,7 +1551,7 @@ async function doActivate() {
   if (r.ok) {
     await refresh();
     modal(`<h3 class="modal-ico"><span class="tile-ico">${icon("shield")}</span>Full app unlocked</h3>
-      <p>Everything is open on this iPhone: 8,700 questions, 307 study notes,
+      <p>Everything is open on this iPhone: 12,220 questions, 307 study notes,
       practice tests and full mocks. Good luck with your preparation!</p>
       <button class="btn" onclick="closeModal();showHome()">Start studying</button>`);
   } else {
@@ -1417,7 +1564,7 @@ function showHelp() {
     <h2 class="page">Help &amp; Contact</h2>
     <div class="card">
       <p>Pixels JAMB Practice helps you practise JAMB-style questions offline:
-      8,700 practice questions (900 Use of English and 600 in each of 13 other
+      12,220 practice questions (1,320 Use of English and 600 to 1,020 in each of 13 other, including 3,520 year-labelled JAMB past questions,
       subjects), 307 study notes, timed practice tests and full mocks scored /400
       with corrections and explanations.</p>
       <h3>During a test</h3>
@@ -1437,7 +1584,7 @@ function showHelp() {
       <p class="contact-row"><span class="tile-ico sm">${icon("phone")}</span><span>WhatsApp: <b>0706 704 4589</b></span></p>
       <p class="contact-row"><span class="tile-ico sm">${icon("mail")}</span><span>Email: <a href="mailto:apromisechidiebube@gmail.com">apromisechidiebube@gmail.com</a></span></p>
       <p class="muted small">Independent practice app. Not affiliated with JAMB.
-      Questions are original practice questions in JAMB style, not official JAMB questions.</p>
+      Includes original practice questions and year-labelled past questions; not an official JAMB product.</p>
       <p class="muted small">Keep the app on your Home Screen and open it regularly.
       If iPhone storage is cleared, your Device Code and activation may reset;
       WhatsApp Promise for a replacement code.</p>
