@@ -1,11 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pixels JAMB Practice</title>
 <meta name="description" content="Prepare for JAMB on your iPhone. 8,700 practice questions, 307 study notes, timed mocks scored /400. Works offline. Free demo inside.">
-<meta name="theme-color" content="#0b2a5b">
+<meta name="theme-color" id="themeColor" content="#FEFEFE">
+<meta name="color-scheme" content="light dark">
+<script>
+/* Apply the saved appearance before first paint (no theme flash). */
+try {
+  var saved = JSON.parse(localStorage.getItem("pixels-jamb-v1") || "null");
+  if (saved && saved.darkMode) {
+    document.documentElement.dataset.theme = "dark";
+    document.getElementById("themeColor").setAttribute("content", "#181B3A");
+  }
+} catch (e) {}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -18,33 +29,58 @@
 <body>
 <div id="splash">
   <img src="icons/icon-512.png" alt="Pixels JAMB Practice logo">
-  <h1>Pixels JAMB Practice</h1>
+  <h1>Pixels <span class="splash-accent">JAMB</span></h1>
   <p>Prepare for JAMB on your iPhone</p>
+  <div class="splash-rule"></div>
 </div>
 <div id="app" class="hidden">
   <header id="topbar">
-    <div class="brand" id="brandHome">
+    <button class="brand" id="brandHome" aria-label="Pixels JAMB home">
       <img src="icons/icon-192.png" alt="">
-      <div>
-        <div class="brand-name">Pixels JAMB Practice</div>
-        <div class="brand-sub" id="brandSub">8,700 questions &middot; 14 subjects &middot; works offline</div>
-      </div>
-    </div>
+      <span class="brand-name">Pixels <span class="brand-accent">JAMB</span></span>
+    </button>
     <div class="top-actions">
       <span id="statusChip" class="chip"></span>
-      <button class="ghost" id="fontDown" title="Smaller text">A-</button>
-      <button class="ghost" id="fontUp" title="Bigger text">A+</button>
+      <button class="dark-pill" id="darkPill" onclick="toggleDark()"
+        aria-pressed="false" aria-label="Toggle dark mode"></button>
     </div>
   </header>
   <main id="view"></main>
-  <footer id="foot">Pixels JAMB Practice &middot; Independent practice app. Not affiliated with JAMB.</footer>
+  <footer id="foot">Pixels JAMB Practice &middot; Independent practice app. Not affiliated with JAMB.<br>
+  Help: WhatsApp 0706 704 4589 &middot; apromisechidiebube@gmail.com</footer>
+  <nav id="bottomNav" aria-label="Main">
+    <button class="nav-item" data-nav="home" onclick="navGo('home')"></button>
+    <button class="nav-item" data-nav="study" onclick="navGo('study')"></button>
+    <button class="nav-item nav-mock" data-nav="mock" onclick="navGo('mock')"
+      aria-label="Full mock"></button>
+    <button class="nav-item" data-nav="results" onclick="navGo('results')"></button>
+    <button class="nav-item" data-nav="help" onclick="navGo('help')"></button>
+  </nav>
 </div>
 <div id="modal" class="hidden"><div id="modalCard"></div></div>
 <script src="app.js"></script>
 <script>
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () =>
-    navigator.serviceWorker.register("sw.js").catch(() => {}));
+  var hadController = !!navigator.serviceWorker.controller;
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").then(function (reg) {
+      reg.update().catch(function () {});
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) reg.update().catch(function () {});
+      });
+    }).catch(function () {});
+  });
+  /* A new version taking control: reload once so the update applies,
+     unless a test is on screen (the app reloads when the student
+     saves and leaves it; progress is autosaved either way). */
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (!hadController) return;
+    if (window.__examOnScreen) { window.__updateReady = true; return; }
+    if (!sessionStorage.getItem("pixels-jamb-updated")) {
+      sessionStorage.setItem("pixels-jamb-updated", "1");
+      location.reload();
+    }
+  });
 }
 </script>
 </body>
