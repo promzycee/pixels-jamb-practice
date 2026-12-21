@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixels JAMB Practice</title>
+<meta name="description" content="Prepare for JAMB on your iPhone. 8,700 practice questions, 307 study notes, timed mocks scored /400. Works offline. Free demo inside.">
+<meta name="theme-color" content="#0b2a5b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pixels JAMB">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash">
+  <img src="icons/icon-512.png" alt="Pixels JAMB Practice logo">
+  <h1>Pixels JAMB Practice</h1>
+  <p>Prepare for JAMB on your iPhone</p>
+</div>
+<div id="app" class="hidden">
+  <header id="topbar">
+    <div class="brand" id="brandHome">
+      <img src="icons/icon-192.png" alt="">
+      <div>
+        <div class="brand-name">Pixels JAMB Practice</div>
+        <div class="brand-sub" id="brandSub">8,700 questions &middot; 14 subjects &middot; works offline</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="statusChip" class="chip"></span>
+      <button class="ghost" id="fontDown" title="Smaller text">A-</button>
+      <button class="ghost" id="fontUp" title="Bigger text">A+</button>
+    </div>
+  </header>
+  <main id="view"></main>
+  <footer id="foot">Pixels JAMB Practice &middot; Independent practice app. Not affiliated with JAMB.</footer>
+</div>
+<div id="modal" class="hidden"><div id="modalCard"></div></div>
+<script src="app.js"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () =>
+    navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
