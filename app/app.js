@@ -413,7 +413,7 @@ function plainRich(input) { return richNodesPlain(parseRich(input, 0)); }
 /* Local engine: replaces the Windows server API with on-device logic.
    State lives in localStorage; data ships as data.json.gz, precached by
    the service worker so everything works offline after first load. */
-const _p1 = [10, 169, 19, 168, 122, 164, 193, 243, 182, 210, 220, 57, 61, 97, 17, 97, 220, 143, 217, 64, 94, 167, 21, 120, 151, 11, 27, 28, 59, 255, 74, 57], _p2 = [10, 63, 85, 18, 83, 212, 123, 223, 58, 182, 181, 108, 184, 176, 92, 129, 183, 169, 234, 17, 168, 130, 145, 202, 215, 166, 158, 22, 165, 159, 126, 53];
+const _p1 = [46, 132, 13, 86, 132, 21, 178, 196, 41, 59, 164, 137, 4, 62, 114, 105, 62, 200, 173, 11, 132, 18, 192, 55, 165, 95, 64, 183, 42, 168, 214, 150], _p2 = [46, 18, 75, 236, 173, 101, 8, 232, 165, 95, 205, 220, 129, 239, 63, 137, 85, 238, 158, 90, 114, 55, 68, 133, 229, 242, 197, 189, 180, 200, 226, 154];
 const _k = () => Uint8Array.from(_p1, (v, i) => v ^ _p2[i]);
 const LS_KEY = "pixels-jamb-v1";
 let BANK = null, BY_CODE = {}, STATE = null;
@@ -485,7 +485,7 @@ function bootstrap() {
   const history = [...STATE.history].reverse().slice(0, 100).map(h => ({
     id: String(h.id), date: h.date, mode: h.mode, title: h.title,
     scoreText: h.scoreText, correct: h.correct, total: h.total}));
-  return {version: "1.3.1", name: STATE.name, activated: STATE.activated,
+  return {version: "1.4.0", name: STATE.name, activated: STATE.activated,
     darkMode: STATE.darkMode, targetScore: STATE.targetScore,
     lastNote: STATE.lastNote,
     deviceCode: STATE.deviceCode, subjects, demoDone: done, savedAttempt,
@@ -811,7 +811,7 @@ document.getElementById("modal").addEventListener("click", e => {
 function lockedPrompt(what) {
   modal(`<h3 class="modal-ico"><span class="tile-ico">${icon("lock")}</span>${esc(what)} is part of the full app</h3>
     <p>Activate Pixels JAMB Practice on this iPhone to open everything:
-    12,220 questions, all 307 study notes, practice tests and full mocks.</p>
+    10,000 questions, all 307 study notes, practice tests and full mocks.</p>
     <p class="muted">Your Device Code is <b>${esc(B.deviceCode)}</b>.
     WhatsApp it to Promise on <b>0706 704 4589</b> after payment and he will
     send your Unlock Code.</p>
@@ -934,7 +934,7 @@ function showHome() {
     </div>
     ${installHint}
     <div class="section-head"><h3>Prepare</h3>
-      <span class="muted small">12,220 questions \u00b7 offline</span></div>
+      <span class="muted small">10,000 questions \u00b7 offline</span></div>
     <div class="prep-grid stagger">
       ${prep("bookOpen", "p-sky", "Study Mode", "307 notes", "showStudy()")}
       ${prep("play", "p-peach", B.demoDone >= 14 ? "Demos Done" : "Free Demo", demoSub, "showDemo()")}
@@ -1499,7 +1499,7 @@ function showActivate() {
     <h2 class="page">${B.activated ? "Activated" : "Activate Full App"}</h2>
     ${B.activated
       ? `<div class="card"><p class="ok modal-ico"><span class="tile-ico">${icon("shield")}</span><b>The full app is activated on this iPhone.</b></p>
-         <p>All 12,220 questions, 307 study notes, practice tests and full mocks are open,
+         <p>All 10,000 questions, 307 study notes, practice tests and full mocks are open,
          permanently, with no internet needed.</p>
          <p class="muted">Device Code: <b>${esc(B.deviceCode)}</b>${B.name ? ` &middot; Licensed to ${esc(B.name)}` : ""}</p></div>`
       : `<div class="card">
@@ -1551,7 +1551,7 @@ async function doActivate() {
   if (r.ok) {
     await refresh();
     modal(`<h3 class="modal-ico"><span class="tile-ico">${icon("shield")}</span>Full app unlocked</h3>
-      <p>Everything is open on this iPhone: 12,220 questions, 307 study notes,
+      <p>Everything is open on this iPhone: 10,000 questions, 307 study notes,
       practice tests and full mocks. Good luck with your preparation!</p>
       <button class="btn" onclick="closeModal();showHome()">Start studying</button>`);
   } else {
@@ -1564,7 +1564,7 @@ function showHelp() {
     <h2 class="page">Help &amp; Contact</h2>
     <div class="card">
       <p>Pixels JAMB Practice helps you practise JAMB-style questions offline:
-      12,220 practice questions (1,320 Use of English and 600 to 1,020 in each of 13 other, including 3,520 year-labelled JAMB past questions,
+      10,000 practice questions (1,000 Use of English and 692 to 693 in each of 13 other subjects, original syllabus questions labelled (J. 2020) to (J. 2026) by syllabus year, 2027 syllabus unlabelled,
       subjects), 307 study notes, timed practice tests and full mocks scored /400
       with corrections and explanations.</p>
       <h3>During a test</h3>
@@ -1584,7 +1584,7 @@ function showHelp() {
       <p class="contact-row"><span class="tile-ico sm">${icon("phone")}</span><span>WhatsApp: <b>0706 704 4589</b></span></p>
       <p class="contact-row"><span class="tile-ico sm">${icon("mail")}</span><span>Email: <a href="mailto:apromisechidiebube@gmail.com">apromisechidiebube@gmail.com</a></span></p>
       <p class="muted small">Independent practice app. Not affiliated with JAMB.
-      Includes original practice questions and year-labelled past questions; not an official JAMB product.</p>
+      Original practice questions, not past papers. J. year shows the syllabus year the question follows; 2027 syllabus questions are unlabelled. Not an official JAMB product.</p>
       <p class="muted small">Keep the app on your Home Screen and open it regularly.
       If iPhone storage is cleared, your Device Code and activation may reset;
       WhatsApp Promise for a replacement code.</p>
